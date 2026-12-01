@@ -14,3 +14,21 @@
 .cxx
 local.properties
 AGENTS.md
+
+# Local reference material / crawler scratch files (not needed to build)
+.pic/
+.sisyphus/
+.kotlin/
+hs_err_pid*.log
+
+# Bundled full-screen backgrounds were removed on purpose.
+/app/src/main/assets/screens/
+/app/src/main/assets/bangbang/
+
+# Signing material must never be committed.
+/key/
+*.jks
+*.keystore
+
+# Build outputs / signed APKs are not source.
+/app/release/

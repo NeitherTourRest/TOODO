@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.toodo.domain.model.Task
 import com.example.toodo.domain.repository.TaskRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import java.time.LocalDate
@@ -24,6 +25,7 @@ data class PlanUiState(
     val isLoading: Boolean = true
 )
 
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 class PlanViewModel @Inject constructor(
     private val taskRepository: TaskRepository
@@ -64,31 +66,35 @@ class PlanViewModel @Inject constructor(
             }
         }
 
+    private data class DateData(
+        val tasks: List<Task>,
+        val monthCounts: Map<LocalDate, Int>,
+        val searchResults: List<Task>
+    )
+
+    private val dateData: Flow<DateData> = combine(
+        tasksForDate.onStart { emit(emptyList()) },
+        monthTaskCounts.onStart { emit(emptyMap()) },
+        searchResultsFlow.onStart { emit(emptyList()) }
+    ) { tasks, counts, results ->
+        DateData(tasks = tasks, monthCounts = counts, searchResults = results)
+    }
+
     val uiState: StateFlow<PlanUiState> = combine(
         _selectedDate,
         _currentMonth,
         _searchQuery,
         _weekDates,
-        tasksForDate.onStart { emit(emptyList()) },
-        monthTaskCounts.onStart { emit(emptyMap()) },
-        searchResultsFlow.onStart { emit(emptyList()) }
-    ) { args ->
-        @Suppress("UNCHECKED_CAST")
-        val date = args[0] as LocalDate
-        val month = args[1] as YearMonth
-        val query = args[2] as String
-        val weekDates = args[3] as List<LocalDate>
-        val tasks = args[4] as List<Task>
-        val counts = args[5] as Map<LocalDate, Int>
-        val searchResults = args[6] as List<Task>
+        dateData
+    ) { date, month, query, weekDates, data ->
         PlanUiState(
             selectedDate = date,
             currentMonth = month,
             weekDates = weekDates,
-            tasksForSelectedDate = tasks,
-            monthTaskCounts = counts,
+            tasksForSelectedDate = data.tasks,
+            monthTaskCounts = data.monthCounts,
             searchQuery = query,
-            searchResults = searchResults,
+            searchResults = data.searchResults,
             isSearching = query.isNotBlank(),
             isLoading = false
         )

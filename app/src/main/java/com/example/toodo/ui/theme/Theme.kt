@@ -6,12 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-// ══════════════════════════════════════════════════════════
-//  Pencil Sketch / Hand-drawn Theme
-//  Uses a fixed paper & graphite palette — dynamic color
-//  (Material You) is disabled to preserve the hand-drawn
-//  personality across all devices.
-// ══════════════════════════════════════════════════════════
+// 🎀 BangBang Watercolor Theme — muted warm tones, no dynamicColor
 
 private val LightColorScheme = lightColorScheme(
     primary = md_theme_light_primary,

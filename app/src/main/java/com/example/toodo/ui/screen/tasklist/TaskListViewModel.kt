@@ -3,10 +3,12 @@ package com.example.toodo.ui.screen.tasklist
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
 import com.example.toodo.domain.model.Task
 import com.example.toodo.domain.model.TaskList
 import com.example.toodo.domain.repository.TaskListRepository
 import com.example.toodo.domain.repository.TaskRepository
+import com.example.toodo.ui.navigation.TaskListRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -19,7 +21,7 @@ class TaskListViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    private val listId: Long = savedStateHandle.get<Long>("listId") ?: 0L
+    private val listId: Long = savedStateHandle.toRoute<TaskListRoute>().listId
 
     val tasks: StateFlow<List<Task>> = taskRepository
         .getTasksByList(listId)

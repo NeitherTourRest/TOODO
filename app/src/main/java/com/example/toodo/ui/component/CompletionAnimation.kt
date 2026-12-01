@@ -68,13 +68,13 @@ fun CompletionConfetti(
                 distance = 0f,
                 maxDistance = 60f + Random.nextFloat() * 40f,
                 color = listOf(
-                    Color(0xFFFFD700),
-                    Color(0xFFFF6B6B),
-                    Color(0xFF4ECDC4),
-                    Color(0xFF45B7D1),
-                    Color(0xFFFFA07A),
+                    Color(0xFFFF7EB3), // sakura pink
+                    Color(0xFF7EC8E3), // sky blue
+                    Color(0xFF7ED4AD), // mint green
+                    Color(0xFFFFD93D), // yellow
+                    Color(0xFFD4A8C8), // lavender
                 )[i % 5],
-                size = 4f + Random.nextFloat() * 4f
+                size = 6f + Random.nextFloat() * 4f
             )
         }
     }

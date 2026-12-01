@@ -18,8 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.example.toodo.domain.model.TaskList
 
 /** 8 preset colors for the category color picker. */
@@ -56,7 +57,8 @@ private fun iconForName(name: String): ImageVector =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ManageListsScreen(
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    onListClick: (Long) -> Unit = {}
 ) {
     val viewModel: ManageListsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsState()
@@ -96,6 +98,8 @@ fun ManageListsScreen(
 
     // ── Main scaffold ────────────────────────────────────────────────────────
     Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = { Text("管理分类") },
@@ -103,7 +107,8 @@ fun ManageListsScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                     }
-                }
+                },
+                windowInsets = WindowInsets(0, 0, 0, 0)
             )
         },
         floatingActionButton = {
@@ -139,6 +144,7 @@ fun ManageListsScreen(
                 items(uiState.lists, key = { it.id }) { list ->
                     CategoryRow(
                         list = list,
+                        onClick = { onListClick(list.id) },
                         onEdit = { viewModel.showEditDialog(list) },
                         onDelete = { viewModel.requestDelete(list) }
                     )
@@ -153,10 +159,16 @@ fun ManageListsScreen(
 // ═════════════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun CategoryRow(list: TaskList, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun CategoryRow(
+    list: TaskList,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        shape = RoundedCornerShape(12.dp)
+        shape = MaterialTheme.shapes.medium
     ) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             // Color dot with icon
@@ -172,7 +184,9 @@ private fun CategoryRow(list: TaskList, onEdit: () -> Unit, onDelete: () -> Unit
                 )
             }
             Spacer(Modifier.width(12.dp))
-            Text(list.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(list.name, style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             // Edit button
             IconButton(onClick = onEdit) {
                 Icon(Icons.Default.Edit, contentDescription = "编辑", tint = MaterialTheme.colorScheme.onSurfaceVariant)

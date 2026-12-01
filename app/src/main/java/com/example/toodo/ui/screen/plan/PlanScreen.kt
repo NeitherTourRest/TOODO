@@ -1,5 +1,9 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.example.toodo.ui.screen.plan
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -28,7 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.toodo.domain.model.Task
 import com.example.toodo.ui.component.EmptyState
@@ -49,6 +53,15 @@ fun PlanScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
+            // ── Page title ────────────────────────────────────────────────
+            Text(
+                text = "计划",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            )
+
             // ── Search bar ────────────────────────────────────────────────
             SearchBar(
                 query = uiState.searchQuery,
@@ -298,7 +311,8 @@ private fun DateTaskList(
                 TaskCard(
                     task = task,
                     onClick = { onTaskClick(task.id) },
-                    categoryColor = task.list?.color?.let { Color(it) }
+                    categoryColor = task.list?.color?.let { Color(it) },
+                    modifier = Modifier.animateItem()
                 )
             }
         }
@@ -349,7 +363,8 @@ private fun SearchResultsList(
                 HighlightedTaskItem(
                     task = task,
                     query = query,
-                    onClick = { onTaskClick(task.id) }
+                    onClick = { onTaskClick(task.id) },
+                    modifier = Modifier.animateItem()
                 )
             }
         }
@@ -360,13 +375,14 @@ private fun SearchResultsList(
 private fun HighlightedTaskItem(
     task: Task,
     query: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
@@ -539,32 +555,39 @@ private fun MonthCalendar(
         Spacer(modifier = Modifier.height(2.dp))
 
         // ── Calendar grid ─────────────────────────────────────────────
-        val firstOfMonth = currentMonth.atDay(1)
-        val lastOfMonth = currentMonth.atEndOfMonth()
-        val startDate = firstOfMonth.minusDays(
-            (firstOfMonth.dayOfWeek.value - DayOfWeek.MONDAY.value).toLong()
-        )
-        val endDate = lastOfMonth.plusDays(
-            (DayOfWeek.SUNDAY.value - lastOfMonth.dayOfWeek.value).toLong()
-        )
-        val totalDays = endDate.toEpochDay() - startDate.toEpochDay() + 1
-        val weeks = ((totalDays + 6) / 7).toInt()
+        Crossfade(
+            targetState = currentMonth,
+            animationSpec = tween(durationMillis = 240),
+            label = "planMonth"
+        ) { month ->
+            val firstOfMonth = month.atDay(1)
+            val lastOfMonth = month.atEndOfMonth()
+            val startDate = firstOfMonth.minusDays(
+                (firstOfMonth.dayOfWeek.value - DayOfWeek.MONDAY.value).toLong()
+            )
+            val endDate = lastOfMonth.plusDays(
+                (DayOfWeek.SUNDAY.value - lastOfMonth.dayOfWeek.value).toLong()
+            )
+            val totalDays = endDate.toEpochDay() - startDate.toEpochDay() + 1
+            val weeks = ((totalDays + 6) / 7).toInt()
+            val today = LocalDate.now()
 
-        val today = LocalDate.now()
-
-        for (week in 0 until weeks) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                for (dayOfWeek in 0..6) {
-                    val date = startDate.plusDays((week * 7 + dayOfWeek).toLong())
-                    CalendarCell(
-                        date = date,
-                        isCurrentMonth = date.month == currentMonth.month,
-                        taskCount = taskCounts[date] ?: 0,
-                        isSelected = date == selectedDate,
-                        isToday = date == today,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onDateSelected(date) }
-                    )
+            Column {
+                for (week in 0 until weeks) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        for (dayOfWeek in 0..6) {
+                            val date = startDate.plusDays((week * 7 + dayOfWeek).toLong())
+                            CalendarCell(
+                                date = date,
+                                isCurrentMonth = date.month == month.month,
+                                taskCount = taskCounts[date] ?: 0,
+                                isSelected = date == selectedDate,
+                                isToday = date == today,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onDateSelected(date) }
+                            )
+                        }
+                    }
                 }
             }
         }

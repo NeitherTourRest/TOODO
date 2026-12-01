@@ -8,7 +8,6 @@ import com.example.toodo.domain.model.*
 import com.example.toodo.domain.repository.TaskListRepository
 import com.example.toodo.domain.repository.TaskRepository
 import com.example.toodo.domain.usecase.CreateTaskUseCase
-import com.example.toodo.domain.usecase.UpdateTaskUseCase
 import com.example.toodo.ui.navigation.AddTaskRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -19,10 +18,10 @@ import java.time.LocalTime
 import javax.inject.Inject
 
 enum class UiTaskType(val label: String) {
-    ONE_TIME("一次性"),
-    DAILY("每日"),
-    RECURRING("循环"),
-    DDL("DDL")
+    ONE_TIME("📌 一次性"),
+    DAILY("🔄 每日"),
+    RECURRING("🔁 循环"),
+    DDL("⏰ DDL")
 }
 
 data class AddTaskUiState(
@@ -54,7 +53,6 @@ data class SubTaskDraft(val tempId: Int, val title: String, val isCompleted: Boo
 @HiltViewModel
 class AddTaskViewModel @Inject constructor(
     private val createTaskUseCase: CreateTaskUseCase,
-    private val updateTaskUseCase: UpdateTaskUseCase,
     private val taskRepository: TaskRepository,
     private val taskListRepository: TaskListRepository,
     savedStateHandle: SavedStateHandle
@@ -351,7 +349,12 @@ class AddTaskViewModel @Inject constructor(
             )
 
             if (state.isEditMode && taskId != null) {
-                updateTaskUseCase(task.copy(id = taskId))
+                taskRepository.updateTaskDetails(
+                    task = task.copy(id = taskId),
+                    recurrenceRule = recurrenceRule,
+                    reminders = reminders,
+                    subTasks = subTasks
+                )
             } else {
                 createTaskUseCase(task, recurrenceRule, reminders, subTasks)
             }

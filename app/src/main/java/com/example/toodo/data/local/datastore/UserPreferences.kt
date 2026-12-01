@@ -42,6 +42,24 @@ class UserPreferences(private val context: Context) {
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { it[PreferencesKeys.WEEK_START_DAY] ?: 1 }
 
+    // ── App background ───────────────────────────────────────────────────────
+
+    val backgroundMode: Flow<String> = context.dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { it[PreferencesKeys.BACKGROUND_MODE] ?: "watercolor" }
+
+    val backgroundImage: Flow<String?> = context.dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { it[PreferencesKeys.BACKGROUND_IMAGE] }
+
+    val backgroundDim: Flow<Float> = context.dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { (it[PreferencesKeys.BACKGROUND_DIM] ?: 0.35f).coerceIn(0f, 0.7f) }
+
+    val backgroundBlur: Flow<Int> = context.dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { (it[PreferencesKeys.BACKGROUND_BLUR] ?: 0).coerceIn(0, 24) }
+
     suspend fun setDarkMode(mode: String) {
         context.dataStore.edit { it[PreferencesKeys.DARK_MODE] = mode }
     }
@@ -65,5 +83,24 @@ class UserPreferences(private val context: Context) {
 
     suspend fun setWeekStartDay(day: Int) {
         context.dataStore.edit { it[PreferencesKeys.WEEK_START_DAY] = day }
+    }
+
+    suspend fun setBackgroundMode(mode: String) {
+        context.dataStore.edit { it[PreferencesKeys.BACKGROUND_MODE] = mode }
+    }
+
+    suspend fun setBackgroundImage(name: String?) {
+        context.dataStore.edit { prefs ->
+            if (name == null) prefs.remove(PreferencesKeys.BACKGROUND_IMAGE)
+            else prefs[PreferencesKeys.BACKGROUND_IMAGE] = name
+        }
+    }
+
+    suspend fun setBackgroundDim(value: Float) {
+        context.dataStore.edit { it[PreferencesKeys.BACKGROUND_DIM] = value.coerceIn(0f, 0.7f) }
+    }
+
+    suspend fun setBackgroundBlur(value: Int) {
+        context.dataStore.edit { it[PreferencesKeys.BACKGROUND_BLUR] = value.coerceIn(0, 24) }
     }
 }

@@ -40,8 +40,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE isFocusTask = 1 AND completedAt IS NULL AND isArchived = 0 ORDER BY priority ASC, sortOrder ASC")
     fun getFocusTasks(): Flow<List<TaskEntity>>
 
-    // All incomplete tasks (for search)
-    @Query("SELECT * FROM tasks WHERE completedAt IS NULL AND isArchived = 0 AND (title LIKE '%' || :query || '%' OR description LIKE '%' || :query || '%') ORDER BY priority ASC, dueDate ASC")
+    // Searchable tasks. Recurring templates keep a completedAt from their last
+    // occurrence, so they stay searchable even when that timestamp is set.
+    @Query("SELECT * FROM tasks WHERE (completedAt IS NULL OR taskType != 'ONE_TIME') AND isArchived = 0 AND (title LIKE '%' || :query || '%' OR description LIKE '%' || :query || '%') ORDER BY priority ASC, dueDate ASC")
     fun searchTasks(query: String): Flow<List<TaskEntity>>
 
     // Tasks by list/category
@@ -56,9 +57,19 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE completedAt IS NULL AND isArchived = 0 AND taskType = 'ONE_TIME' AND dueDate IS NOT NULL")
     fun getIncompleteTasksWithReminders(): Flow<List<TaskEntity>>
 
-    // Tasks completed today (for showing in completed section)
-    @Query("SELECT * FROM tasks WHERE completedAt >= :todayStartMillis AND completedAt <= :todayEndMillis AND isArchived = 0 ORDER BY completedAt DESC")
-    fun getCompletedTodayTasks(todayStartMillis: Long, todayEndMillis: Long): Flow<List<TaskEntity>>
+    // Tasks completed today: one-time tasks use completedAt, daily/recurring
+    // templates are identified by today's completion record.
+    @Query(
+        "SELECT * FROM tasks WHERE isArchived = 0 AND (" +
+            "completedAt BETWEEN :todayStartMillis AND :todayEndMillis " +
+            "OR id IN (SELECT taskId FROM completion_records WHERE date = :todayEpochDay)" +
+            ") ORDER BY completedAt DESC"
+    )
+    fun getCompletedTodayTasks(
+        todayStartMillis: Long,
+        todayEndMillis: Long,
+        todayEpochDay: Long
+    ): Flow<List<TaskEntity>>
 
     // Update focus status
     @Query("UPDATE tasks SET isFocusTask = :isFocus WHERE id = :taskId")

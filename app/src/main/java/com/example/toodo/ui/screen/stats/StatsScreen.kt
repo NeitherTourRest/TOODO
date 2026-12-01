@@ -1,12 +1,19 @@
 package com.example.toodo.ui.screen.stats
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,7 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.example.toodo.ui.component.BalanceChart
 import com.example.toodo.ui.component.HeatmapCalendar
 import com.example.toodo.ui.theme.StreakActive
@@ -60,6 +67,8 @@ fun StatsScreen() {
     val context = LocalContext.current
 
     Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = {
@@ -69,8 +78,9 @@ fun StatsScreen() {
                         fontWeight = FontWeight.Bold
                     )
                 },
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color.Transparent
                 )
             )
         }
@@ -237,7 +247,17 @@ private fun DailyCompletionRing(
     focusCompletedCount: Int
 ) {
     val progress = if (totalCount > 0) completedCount.toFloat() / totalCount else 0f
-    val percentage = (progress * 100).toInt()
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "dailyProgress"
+    )
+    val animatedCompleted by animateIntAsState(
+        targetValue = completedCount,
+        animationSpec = tween(durationMillis = 500),
+        label = "dailyCompleted"
+    )
+    val percentage = (animatedProgress * 100).toInt()
 
     SectionCard {
         Column(
@@ -286,7 +306,7 @@ private fun DailyCompletionRing(
                             drawArc(
                                 color = progressColor,
                                 startAngle = -90f,
-                                sweepAngle = progress * 360f,
+                                sweepAngle = animatedProgress * 360f,
                                 useCenter = false,
                                 topLeft = arcOffset,
                                 size = arcSize,
@@ -298,7 +318,7 @@ private fun DailyCompletionRing(
                 // Center text overlay
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "$completedCount/$totalCount 完成",
+                        text = "$animatedCompleted/$totalCount 完成",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -487,8 +507,12 @@ private fun SectionCard(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
-                shape = RoundedCornerShape(12.dp)
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                shape = MaterialTheme.shapes.medium
+            )
+            .border(
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                MaterialTheme.shapes.medium
             )
             .padding(16.dp)
     ) {

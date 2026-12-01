@@ -12,6 +12,12 @@ interface TaskRepository {
     fun getTaskById(id: Long): Flow<Task?>
     suspend fun createTask(task: Task, recurrenceRule: RecurrenceRule?, reminders: List<ReminderConfig>, subTasks: List<SubTask>): Long
     suspend fun updateTask(task: Task)
+    suspend fun updateTaskDetails(
+        task: Task,
+        recurrenceRule: RecurrenceRule?,
+        reminders: List<ReminderConfig>,
+        subTasks: List<SubTask>
+    )
     suspend fun deleteTask(taskId: Long)
     suspend fun completeTask(taskId: Long, date: Long, isFocus: Boolean)
     suspend fun uncompleteTask(taskId: Long, date: Long)

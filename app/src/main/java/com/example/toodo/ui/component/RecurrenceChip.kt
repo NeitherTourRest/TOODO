@@ -24,13 +24,13 @@ fun RecurrenceChip(
 ) {
     val label = when (taskType) {
         TaskType.DAILY -> "每日"
-        TaskType.RECURRING -> "循环"
+        TaskType.RECURRING -> "🔄 循环"
         TaskType.ONE_TIME -> ""
     }
     Row(
         modifier = modifier
             .background(
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f),
                 RoundedCornerShape(4.dp)
             )
             .padding(horizontal = 6.dp, vertical = 2.dp),
@@ -41,12 +41,12 @@ fun RecurrenceChip(
             imageVector = Icons.Filled.Repeat,
             contentDescription = null,
             modifier = Modifier.size(12.dp),
-            tint = MaterialTheme.colorScheme.primary
+            tint = MaterialTheme.colorScheme.tertiary
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.onTertiaryContainer
         )
     }
 }

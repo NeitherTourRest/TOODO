@@ -7,7 +7,9 @@ import androidx.navigation.toRoute
 import com.example.toodo.domain.model.SubTask
 import com.example.toodo.domain.model.Task
 import com.example.toodo.domain.repository.TaskRepository
+import com.example.toodo.domain.usecase.CompleteTaskUseCase
 import com.example.toodo.domain.usecase.DeleteTaskUseCase
+import com.example.toodo.domain.usecase.UncompleteTaskUseCase
 import com.example.toodo.ui.navigation.TaskDetailRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -23,6 +25,8 @@ data class TaskDetailUiState(
 class TaskDetailViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
     private val deleteTaskUseCase: DeleteTaskUseCase,
+    private val completeTaskUseCase: CompleteTaskUseCase,
+    private val uncompleteTaskUseCase: UncompleteTaskUseCase,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -46,6 +50,14 @@ class TaskDetailViewModel @Inject constructor(
     fun deleteTask() {
         viewModelScope.launch {
             deleteTaskUseCase(taskId)
+        }
+    }
+
+    fun toggleComplete() {
+        val task = _uiState.value.task ?: return
+        viewModelScope.launch {
+            if (task.isCompleted) uncompleteTaskUseCase(task.id)
+            else completeTaskUseCase(task.id, isFocusTask = task.isFocusTask)
         }
     }
 

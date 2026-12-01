@@ -1,21 +1,23 @@
 package com.example.toodo.ui.screen.taskdetail
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.graphics.Color
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.example.toodo.domain.model.Priority
 import com.example.toodo.domain.model.Task
 import com.example.toodo.domain.model.TaskType
@@ -28,10 +30,10 @@ import com.example.toodo.ui.util.toFullDateString
 @Composable
 fun TaskDetailScreen(
     onNavigateBack: () -> Unit = {},
+    onEditTask: (Long) -> Unit = {},
     viewModel: TaskDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
 
     var showDeleteDialog by remember { mutableStateOf(false) }
 
@@ -65,9 +67,12 @@ fun TaskDetailScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = { Text("任务详情") },
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
@@ -90,8 +95,10 @@ fun TaskDetailScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    Toast.makeText(context, "编辑功能开发中", Toast.LENGTH_SHORT).show()
-                }
+                    uiState.task?.let { task -> onEditTask(task.id) }
+                },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
                 Icon(
                     imageVector = Icons.Filled.Edit,
@@ -154,6 +161,22 @@ private fun TaskDetailContent(
                 RecurrenceChip(taskType = task.taskType)
             }
             PriorityBadge(priority = task.priority)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        FilledTonalButton(
+            onClick = viewModel::toggleComplete,
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.small
+        ) {
+            Icon(
+                imageVector = if (task.isCompleted) Icons.Default.RadioButtonUnchecked
+                else Icons.Default.CheckCircle,
+                contentDescription = null
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(if (task.isCompleted) "取消完成" else "标记完成")
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -256,7 +279,9 @@ private fun DetailRow(
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

@@ -37,22 +37,47 @@ class TaskRepositoryImpl @Inject constructor(
             taskDao.getDailyTasks(),
             taskDao.getRecurringTasks(),
             completionRecordDao.getByDate(todayEpochDay),
-            taskDao.getCompletedTodayTasks(todayStartMillis, todayEndMillis)
+            taskDao.getCompletedTodayTasks(todayStartMillis, todayEndMillis, todayEpochDay)
         ) { oneTimeEntities, dailyEntities, recurringEntities, todayCompletions, completedTodayEntities ->
-            val completedTaskIds = todayCompletions.map { it.taskId }.toSet()
+            // Skip records also hide a task for today, but only records with a
+            // real completion timestamp should appear in the completed section.
+            val hiddenTaskIds = todayCompletions.map { it.taskId }.toSet()
+            val completedTaskIds = todayCompletions
+                .filter { it.completedAt > 0 }
+                .map { it.taskId }
+                .toSet()
+            val completionTimes = todayCompletions
+                .filter { it.completedAt > 0 }
+                .associate { it.taskId to it.completedAt }
 
-            // Filter daily: exclude those already completed today
-            val filteredDaily = dailyEntities.filter { it.id !in completedTaskIds }
+            // Filter daily: exclude those already completed or skipped today
+            val filteredDaily = dailyEntities.filter { it.id !in hiddenTaskIds }
 
-            // Filter recurring: exclude completed today AND match day-of-week
+            // Filter recurring: exclude completed/skipped today AND match day-of-week
             val filteredRecurring = recurringEntities.filter { entity ->
-                if (entity.id in completedTaskIds) return@filter false
+                if (entity.id in hiddenTaskIds) return@filter false
                 matchesToday(entity, todayDayOfWeek)
             }
 
+            val completedEntities = completedTodayEntities.filter { it.id in completedTaskIds }
+
             // Merge: uncompleted today + completed today
-            val allEntities = oneTimeEntities + filteredDaily + filteredRecurring + completedTodayEntities
-            allEntities.map { mapEntityToTask(it) }
+            val allEntities = oneTimeEntities + filteredDaily + filteredRecurring + completedEntities
+            allEntities.map { entity ->
+                val task = mapEntityToTask(entity)
+                // Daily/recurring templates keep a completedAt from their last
+                // occurrence. Only treat them as completed when there is a
+                // record for today, otherwise they would stay struck through
+                // forever after the first completion.
+                if (entity.taskType != "ONE_TIME") {
+                    val completedAt = completionTimes[entity.id]
+                    task.copy(
+                        completedAt = completedAt?.let { java.time.Instant.ofEpochMilli(it) }
+                    )
+                } else {
+                    task
+                }
+            }
         }
     }
 
@@ -118,6 +143,45 @@ class TaskRepositoryImpl @Inject constructor(
         taskDao.update(task.toEntity())
     }
 
+    override suspend fun updateTaskDetails(
+        task: Task,
+        recurrenceRule: RecurrenceRule?,
+        reminders: List<ReminderConfig>,
+        subTasks: List<SubTask>
+    ) {
+        val existing = taskDao.getById(task.id)
+        var ruleId = existing?.recurrenceRuleId
+
+        if (recurrenceRule != null) {
+            if (ruleId != null) {
+                recurrenceRuleDao.update(recurrenceRule.toEntity().copy(id = ruleId))
+            } else {
+                ruleId = recurrenceRuleDao.insert(recurrenceRule.toEntity())
+            }
+        } else if (ruleId != null) {
+            recurrenceRuleDao.deleteById(ruleId)
+            ruleId = null
+        }
+
+        taskDao.update(task.toEntity().copy(recurrenceRuleId = ruleId))
+
+        reminderConfigDao.deleteByTaskId(task.id)
+        reminders.forEach { reminder ->
+            reminderConfigDao.insert(reminder.toEntity().copy(taskId = task.id))
+        }
+
+        subTaskDao.deleteByParentId(task.id)
+        subTasks.forEachIndexed { index, subTask ->
+            subTaskDao.insert(
+                subTask.toEntity().copy(
+                    id = 0,
+                    parentId = task.id,
+                    sortOrder = index
+                )
+            )
+        }
+    }
+
     override suspend fun deleteTask(taskId: Long) {
         taskDao.deleteById(taskId)
     }
@@ -142,14 +206,14 @@ class TaskRepositoryImpl @Inject constructor(
     }
 
     override suspend fun skipTodayTask(taskId: Long, date: Long) {
-        // Write CompletionRecord WITHOUT setting completedAt → hides from today view
-        // without counting as "completed" for streaks/stats
-        val now = java.time.Instant.now().toEpochMilli()
+        // A zero timestamp marks a "hidden today" record rather than a real
+        // completion. It keeps the task out of today's list without showing a
+        // strikethrough entry in the completed section.
         completionRecordDao.insert(
             CompletionRecordEntity(
                 taskId = taskId,
                 date = date,
-                completedAt = now,
+                completedAt = 0L,
                 isFocusTask = false
             )
         )
@@ -208,6 +272,10 @@ class TaskRepositoryImpl @Inject constructor(
         val rule = entity.recurrenceRuleId?.let { runBlocking { recurrenceRuleDao.getById(it) } }
         val reminders = runBlocking { reminderConfigDao.getByTaskIdOnce(entity.id) }
         val subTasks = runBlocking { subTaskDao.getByParentIdOnce(entity.id) }
-        return entity.toDomain(list, rule, reminders, subTasks)
+        val task = entity.toDomain(list, rule, reminders, subTasks)
+        // Recurring templates are completed per occurrence, not permanently.
+        // Today's query re-applies today's completion timestamp for the
+        // completed section; other screens should always see them as active.
+        return if (entity.taskType == "ONE_TIME") task else task.copy(completedAt = null)
     }
 }

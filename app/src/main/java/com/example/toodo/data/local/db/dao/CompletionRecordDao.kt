@@ -19,13 +19,14 @@ interface CompletionRecordDao {
     @Query("SELECT * FROM completion_records WHERE date = :date")
     fun getByDate(date: Long): Flow<List<CompletionRecordEntity>>
 
-    @Query("SELECT * FROM completion_records WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC")
+    // completedAt = 0 marks a "skip today" record, not a real completion.
+    @Query("SELECT * FROM completion_records WHERE date BETWEEN :startDate AND :endDate AND completedAt > 0 ORDER BY date ASC")
     fun getByDateRange(startDate: Long, endDate: Long): Flow<List<CompletionRecordEntity>>
 
-    @Query("SELECT COUNT(*) FROM completion_records WHERE date = :date")
+    @Query("SELECT COUNT(*) FROM completion_records WHERE date = :date AND completedAt > 0")
     suspend fun getCompletionCountForDate(date: Long): Int
 
-    @Query("SELECT COUNT(*) FROM completion_records WHERE date = :date AND isFocusTask = 1")
+    @Query("SELECT COUNT(*) FROM completion_records WHERE date = :date AND isFocusTask = 1 AND completedAt > 0")
     suspend fun getFocusCompletionCountForDate(date: Long): Int
 
     @Query("DELETE FROM completion_records WHERE taskId = :taskId AND date = :date")

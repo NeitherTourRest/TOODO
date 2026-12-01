@@ -10,3 +10,4 @@ import kotlinx.serialization.Serializable
 @Serializable data class TaskDetailRoute(val taskId: Long)
 @Serializable object ManageListsRoute
 @Serializable data class TaskListRoute(val listId: Long)
+@Serializable object BackgroundRoute

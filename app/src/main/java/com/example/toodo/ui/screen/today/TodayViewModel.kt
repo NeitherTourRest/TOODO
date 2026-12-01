@@ -60,25 +60,56 @@ class TodayViewModel @Inject constructor(
     }
 
     private fun buildUiState(tasks: List<Task>) {
-        val sorted = tasks.sortedWith(
-            compareBy<Task> { it.isCompleted }
-                .thenByDescending { it.priority.value }
-                .thenBy { it.sortOrder }
-        )
-        val focused = sorted.filter { it.isFocusTask && !it.isCompleted }
-        val today = sorted.filter { !it.isFocusTask && !it.isCompleted }
-        val completed = sorted.filter { it.isCompleted }
+        val query = _uiState.value.searchQuery.trim()
+        val visible = if (query.isBlank()) {
+            tasks
+        } else {
+            tasks.filter { task ->
+                task.title.contains(query, ignoreCase = true) ||
+                    task.description.contains(query, ignoreCase = true)
+            }
+        }
+
+        // Priority.HIGH has the smallest enum value, so ascending puts it first.
+        val active = visible
+            .filterNot { it.isCompleted }
+            .sortedWith(compareBy<Task> { it.priority.value }.thenBy { it.sortOrder })
+        val completed = visible
+            .filter { it.isCompleted }
+            .sortedByDescending { it.completedAt }
+
+        val completedCount = if (query.isBlank()) {
+            tasks.count { it.isCompleted }
+        } else {
+            visible.count { it.isCompleted }
+        }
+        val totalCount = if (query.isBlank()) tasks.size else visible.size
 
         _uiState.update {
             it.copy(
-                focusedTasks = focused,
-                todayTasks = today,
+                focusedTasks = active.filter { task -> task.isFocusTask },
+                todayTasks = active.filterNot { task -> task.isFocusTask },
                 completedTasks = completed,
-                todayCompletedCount = completed.size,
-                todayTotalCount = tasks.size,
+                todayCompletedCount = completedCount,
+                todayTotalCount = totalCount,
+                hasAnyTasks = tasks.isNotEmpty(),
                 isLoading = false
             )
         }
+    }
+
+    // ──────────────────────────────────────────────
+    //  Search
+    // ──────────────────────────────────────────────
+
+    fun onSearchQueryChange(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+        buildUiState(allTasks)
+    }
+
+    fun clearSearch() {
+        _uiState.update { it.copy(searchQuery = "") }
+        buildUiState(allTasks)
     }
 
     // ──────────────────────────────────────────────
@@ -118,7 +149,9 @@ class TodayViewModel @Inject constructor(
 
     fun toggleFocus(task: Task) {
         viewModelScope.launch {
-            val currentlyFocused = allTasks.filter { it.isFocusTask && it.id != task.id }.size
+            val currentlyFocused = allTasks.filter {
+                it.isFocusTask && !it.isCompleted && it.id != task.id
+            }.size
             if (!task.isFocusTask && currentlyFocused >= 3) {
                 // Reject — already 3 other focus tasks
                 _showFocusLimitReached.value = true

@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.toodo.ui.util.Kaomoji
 
 @Composable
 fun EmptyState(
@@ -24,14 +25,20 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "\uD83D\uDCCB",
-            style = MaterialTheme.typography.displayLarge
+            text = Kaomoji.HERO_HAPPY,
+            style = MaterialTheme.typography.displayMedium
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = message,
+            text = message.ifBlank { Kaomoji.EMPTY_TASKS },
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = Kaomoji.STATS_GOOD,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
         )
     }
 }

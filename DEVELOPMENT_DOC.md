@@ -1,6 +1,6 @@
 # TOODO — Android 待办管理应用开发文档
 
-> 版本: 1.0 | 日期: 2026-05-21 | 状态: 开发中
+> 版本: 1.1 | 日期: 2026-12-01 | 状态: UI 重构 / 自定义背景
 
 ---
 
@@ -225,7 +225,8 @@
 
 | 设置项 | 选项 |
 |--------|------|
-| 主题 | 跟随系统 / 浅色 / 深色 |
+| 主题 | 跟随系统 / 浅色 / 深色（立即生效） |
+| 背景 | 默认水彩 / 纯色 / 自定义图片；遮罩与模糊可调 |
 | 每日重置时间 | 默认 00:00，可自定义（如 04:00 或 06:00） |
 | 默认提醒 | 新建DDL任务时的默认提醒配置 |
 | 通知设置 | 开关、声音、震动 |
@@ -332,6 +333,8 @@ com.example.toodo/
 │
 ├── data/
 │   ├── local/
+│   │   ├── background/
+│   │   │   └── BackgroundImageStore.kt # 自定义背景图片落盘
 │   │   ├── db/
 │   │   │   ├── ToodoDatabase.kt     # RoomDatabase
 │   │   │   ├── converter/
@@ -385,8 +388,11 @@ com.example.toodo/
 ├── ui/
 │   ├── navigation/
 │   │   └── ToodoNavHost.kt          # NavHost + 路由定义
+│   ├── background/
+│   │   ├── AppBackground.kt          # 全局背景绘制（水彩/纯色/图片）
+│   │   └── BackgroundViewModel.kt    # 背景偏好 + 选图/遮罩/模糊
 │   ├── theme/
-│   │   ├── Theme.kt                 # Material 3 主题 + Dynamic Color
+│   │   ├── Theme.kt                  # Material 3 固定水彩主题
 │   │   ├── Color.kt
 │   │   ├── Type.kt
 │   │   └── Shape.kt
@@ -417,6 +423,7 @@ com.example.toodo/
 │   │   │   └── StatsViewModel.kt
 │   │   ├── settings/
 │   │   │   ├── SettingsScreen.kt    # 设置页面
+│   │   │   ├── BackgroundSettingsScreen.kt # 背景设置（预览/选图/滑杆）
 │   │   │   └── SettingsViewModel.kt
 │   │   └── managelists/
 │   │       ├── ManageListsScreen.kt # 管理分类
@@ -425,16 +432,15 @@ com.example.toodo/
 │       ├── DateFormatUtil.kt
 │       └── HapticUtil.kt
 │
+├── notification/
+│   └── ReminderScheduler.kt         # AlarmManager 提醒调度
+│
 ├── worker/
-│   ├── ShowNotificationWorker.kt    # 显示通知
-│   └── RescheduleRemindersWorker.kt # 重启后重调度提醒
+│   └── DailySummaryWorker.kt        # 每日摘要通知
 │
 ├── receiver/
 │   ├── AlarmReceiver.kt             # 闹钟触发接收器
 │   └── BootReceiver.kt              # 开机重调度
-│
-├── service/
-│   └── ReminderScheduler.kt         # 提醒调度服务
 │
 └── di/
     ├── DatabaseModule.kt            # Room + DAO 提供
@@ -704,6 +710,7 @@ data class TaskList(val id: Long = 0, val name: String, val iconName: String = "
 | 计划 | 列表图标 | PlanScreen | 未来7天任务总览+分类浏览 |
 | 统计 | 柱状图图标 | StatsScreen | 热力图+完成率+打卡+生活平衡 |
 | 设置 | 齿轮图标 | SettingsScreen | 偏好设置 |
+| 背景 | （二级页） | BackgroundSettingsScreen | 背景模式、选图、遮罩、模糊 |
 
 ### 5.2 页面详细设计
 
@@ -739,7 +746,7 @@ data class TaskList(val id: Long = 0, val name: String, val iconName: String = "
 │  │  📅 今天 23:59  🔔 DDL前1天   │ │
 │  └────────────────────────────────┘ │
 ├─────────────────────────────────────┤
-│  ✓ 已完成 (2)                       │ ← 已完成区（折叠）
+│  ✓ 已完成 (2)                    ⌄  │ ← 默认折叠，点击动画展开
 │  ┌────────────────────────────────┐ │
 │  │  买菜（划线+半透明）            │ │
 │  └────────────────────────────────┘ │
@@ -759,9 +766,11 @@ data class TaskList(val id: Long = 0, val name: String, val iconName: String = "
 │  └─────────────────────────────────┘│
 │                                     │
 │  任务类型                            │
-│  ┌──────┬──────┬──────┬──────┐      │
-│  │ 一次 │ 每日 │ 循环 │ DDL  │      │ ← Tab选择
-│  └──────┴──────┴──────┴──────┘      │
+│  ┌─────────────┬─────────────┐      │
+│  │ 📌 一次性   │ 🔄 每日     │      │ ← 2×2 网格，
+│  ├─────────────┼─────────────┤      │   窄屏不挤压
+│  │ 🔁 循环     │ ⏰ DDL      │      │
+│  └─────────────┴─────────────┘      │
 │                                     │
 │  截止日期     5月28日 ▾             │ ← 日期选择器
 │  截止时间     不设置 ▾              │ ← 时间选择器
@@ -834,48 +843,104 @@ data class TaskList(val id: Long = 0, val name: String, val iconName: String = "
 └─────────────────────────────────────┘
 ```
 
+#### 5.2.4 背景设置页面 (BackgroundSettingsScreen)
+
+```
+┌─────────────────────────────────────┐
+│  ← 背景                             │
+├─────────────────────────────────────┤
+│  ┌─────────────────────────────────┐│
+│  │  12月1日 周一                   ││ ← 实时预览
+│  │  ┌───────────────────────────┐  ││
+│  │  │ ● 完成项目报告            │  ││
+│  │  └───────────────────────────┘  ││
+│  └─────────────────────────────────┘│
+│                                     │
+│  背景样式                            │
+│  [默认水彩] [纯色] [自定义图片]       │
+│                                     │
+│  [选择图片 / 更换图片]  [移除]        │
+│                                     │
+│  遮罩          35%                  │
+│  ────────●──────────                │
+│  模糊          0dp                  │
+│  ──●────────────────                │
+│                                     │
+│  图片仅保存在本机，不会上传。         │
+└─────────────────────────────────────┘
+```
+
+- 预览区直接使用 `AppBackground` + 两张示意任务卡。
+- 未选择图片时“移除”禁用；恢复默认可清空自定义图片。
+- 选图使用系统文件选择器，不需要存储权限。
+
 ### 5.3 主题与色彩
 
-**Material 3 + Dynamic Color**：
+**固定水彩配色（不使用 Dynamic Color）**：
 
-- Android 12+ (API 31+) 使用动态颜色（从壁纸提取）
-- Android 12以下使用自定义配色方案
+- 浅色：暖奶茶底色 + 灰玫瑰主色 + 灰紫辅助色
+- 深色：暖黑底色 + 浅灰玫瑰主色
+- 浅色主色 `#9A6A6A` 保证白字对比度；深色主色 `#D4B0B0` 配深色文字
+- 不启用 Material You，避免覆盖水彩调色板
 
-**自定义配色（浅色）**：
+**浅色**：
 | 角色 | 颜色 | 用途 |
 |------|------|------|
-| Primary | #5B5BD6 | FAB、主要按钮、底部导航选中 |
-| On Primary | #FFFFFF | Primary上的文字 |
-| Primary Container | #E3DFFF | 卡片背景、选中态背景 |
-| Secondary | #6B5F1E | 次要强调 |
-| Tertiary | #7B5757 | 警告/过期提示 |
-| Surface | #FEFBFF | 页面背景 |
-| Surface Container | #F2EDF9 | 卡片背景 |
+| Primary | #9A6A6A | FAB、主要按钮、底部导航选中 |
+| On Primary | #FFFFFF | Primary 上的文字 |
+| Primary Container | #EAD8D6 | 选中态、浅色按钮 |
+| Secondary | #8476A8 | 次要强调、推迟操作 |
+| Tertiary | #9C7A66 | 暖棕辅助 |
+| Background | #E8E0DA | 页面底色 |
+| Surface | #EBE3DE | 卡片/面板 |
+| On Surface | #3A3130 | 正文文字 |
 
-**自定义配色（深色）**：
+**深色**：
 | 角色 | 颜色 | 用途 |
 |------|------|------|
-| Primary | #C4C0FF | FAB、主要按钮 |
-| On Primary | #1B1B6B | Primary上的文字 |
-| Surface | #1B1B1F | 页面背景 |
-| Surface Container | #26242C | 卡片背景 |
+| Primary | #D4B0B0 | FAB、主要按钮 |
+| On Primary | #3A1818 | Primary 上的文字 |
+| Background | #1A1818 | 页面底色 |
+| Surface | #221F1E | 卡片/面板 |
+| On Surface | #E0D8D4 | 正文文字 |
 
-**优先级颜色**：
+**优先级颜色（水彩化）**：
 | 优先级 | 颜色 | 色值 |
 |--------|------|------|
-| 高 | 红色 | #FF5252 |
-| 中 | 橙色 | #FFB74D |
-| 低 | 蓝色 | #42A5F5 |
+| 高 | 灰玫瑰红 | #C07070 |
+| 中 | 柔和金 | #C0A050 |
+| 低 | 灰蓝 | #7090B0 |
 
-### 5.4 完成动画
+### 5.3.1 自定义背景
 
-当用户勾选完成一个任务时：
-1. 勾选框变为绿色对勾 ✓
-2. 任务标题文字从左到右划线
-3. 文字渐变为半透明
-4. 触觉反馈（短震动 HapticFeedbackConstants.CONFIRM）
-5. 聚焦任务额外播放 confetti 粒子动画（简单的星星散落效果）
-6. 任务卡片向下滑动到已完成区域
+- 背景由 `AppBackground` 在导航容器最底层统一绘制，所有页面共用一张。
+- 三种模式：
+  | 模式 | 说明 |
+  |------|------|
+  | 默认水彩 | 用主题色 Canvas 绘制渐变与柔光斑，无图片资源 |
+  | 纯色 | 直接使用 `colorScheme.background` |
+  | 自定义图片 | 从相册选择，复制到 `filesDir/backgrounds/`，按屏幕尺寸采样解码 |
+- 可调项：
+  | 项 | 范围 | 默认 |
+  |----|------|------|
+  | 遮罩 | 0%–70% | 35% |
+  | 模糊 | 0–24dp（Android 12+） | 0dp |
+- 设置 → 背景提供实时预览、选择/更换图片、恢复默认；图片只存本机，不上传。
+- 仓库不再打包 `assets/screens` 或 `assets/bangbang` 背景图。
+
+### 5.4 动效
+
+| 场景 | 动效 |
+|------|------|
+| 页面切换 | 淡入 + 轻微水平滑入（220ms） |
+| 今日搜索 | 标题栏与搜索栏交叉淡入 |
+| 已完成区 | 展开/收起 + 箭头旋转 |
+| 列表增删/排序 | `Modifier.animateItem()` 平滑位移 |
+| 任务卡按压 | 0.98 缩放缓动 |
+| 新建任务类型切换 | 条件字段 `AnimatedContent` |
+| 统计圆环 | 进度 700ms 缓动 |
+| 计划月份切换 | 月份网格交叉淡入 |
+| 完成任务 | 划线 + 半透明渐变 + 触觉反馈；聚焦任务额外彩纸动画 |
 
 ---
 

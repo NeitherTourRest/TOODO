@@ -1,5 +1,6 @@
 package com.example.toodo.ui.screen.addtask
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,7 +48,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Typography
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -67,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
@@ -75,7 +80,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.example.toodo.domain.model.Frequency
 import com.example.toodo.domain.model.Priority
 import com.example.toodo.ui.theme.PriorityHigh
@@ -83,6 +89,7 @@ import com.example.toodo.ui.theme.PriorityLow
 import com.example.toodo.ui.theme.PriorityMedium
 import com.example.toodo.ui.util.toChineseShort
 import com.example.toodo.ui.util.toDisplayString
+import com.example.toodo.ui.util.Kaomoji
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -169,7 +176,24 @@ fun AddTaskScreen(
                 }
             }
         ) {
-            DatePicker(state = datePickerState)
+            // Shrink labelSmall inside DatePicker: CJK weekday headers
+            // ("星期一") overflow 7-column grid with ZCOOL handwriting font
+            // at full 11sp → truncated to "星". Reducing to 9sp fixes this.
+            val datePickerTypography = MaterialTheme.typography.let { t ->
+                Typography(
+                    displayLarge = t.displayLarge, displayMedium = t.displayMedium,
+                    displaySmall = t.displaySmall, headlineLarge = t.headlineLarge,
+                    headlineMedium = t.headlineMedium, headlineSmall = t.headlineSmall,
+                    titleLarge = t.titleLarge, titleMedium = t.titleMedium,
+                    titleSmall = t.titleSmall, bodyLarge = t.bodyLarge,
+                    bodyMedium = t.bodyMedium, bodySmall = t.bodySmall,
+                    labelLarge = t.labelLarge, labelMedium = t.labelMedium,
+                    labelSmall = t.labelSmall.copy(fontSize = 9.sp)
+                )
+            }
+            MaterialTheme(typography = datePickerTypography) {
+                DatePicker(state = datePickerState)
+            }
         }
     }
 
@@ -201,11 +225,13 @@ fun AddTaskScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = if (uiState.isEditMode) "编辑任务" else "新建任务",
+                        text = if (uiState.isEditMode) "${Kaomoji.HERO_WINK} 编辑任务" else "${Kaomoji.HERO_DETERMINED} 新建任务",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -237,8 +263,9 @@ fun AddTaskScreen(
                         }
                     }
                 },
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color.Transparent
                 )
             )
         }
@@ -291,65 +318,75 @@ fun AddTaskScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             // ── 3. Conditional fields ──────────────────────
-            when (uiState.uiTaskType) {
-                UiTaskType.ONE_TIME -> {
-                    DateField(
-                        date = uiState.dueDate,
-                        onClick = {
-                            focusManager.clearFocus()
-                            viewModel.onShowDatePicker()
+            AnimatedContent(
+                targetState = uiState.uiTaskType,
+                label = "taskTypeFields"
+            ) { taskType ->
+                Column {
+                    when (taskType) {
+                        UiTaskType.ONE_TIME -> {
+                            DateField(
+                                date = uiState.dueDate,
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    viewModel.onShowDatePicker()
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            TimeField(
+                                time = uiState.dueTime,
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    viewModel.onShowTimePicker()
+                                },
+                                onClear = { viewModel.onDueTimeChange(null) }
+                            )
                         }
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    TimeField(
-                        time = uiState.dueTime,
-                        onClick = {
-                            focusManager.clearFocus()
-                            viewModel.onShowTimePicker()
-                        },
-                        onClear = { viewModel.onDueTimeChange(null) }
-                    )
-                }
-                UiTaskType.DAILY -> {
-                    Text(
-                        text = "每日重复，无需额外设置",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
-                }
-                UiTaskType.RECURRING -> {
-                    RecurrenceSection(
-                        freq = uiState.recurrenceFreq,
-                        onFreqChange = viewModel::onRecurrenceFreqChange,
-                        selectedDays = uiState.selectedDays,
-                        onDayToggle = viewModel::onDayToggle,
-                        viewModel = viewModel
-                    )
-                }
-                UiTaskType.DDL -> {
-                    DateField(
-                        date = uiState.dueDate,
-                        onClick = {
-                            focusManager.clearFocus()
-                            viewModel.onShowDatePicker()
+
+                        UiTaskType.DAILY -> {
+                            Text(
+                                text = "每日重复，无需额外设置",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
                         }
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    TimeField(
-                        time = uiState.dueTime,
-                        onClick = {
-                            focusManager.clearFocus()
-                            viewModel.onShowTimePicker()
-                        },
-                        onClear = { viewModel.onDueTimeChange(null) }
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    ReminderSection(
-                        selectedOffsets = uiState.reminderOffsets,
-                        onOffsetToggle = viewModel::onReminderOffsetToggle,
-                        onAddCustom = viewModel::onAddCustomReminder
-                    )
+
+                        UiTaskType.RECURRING -> {
+                            RecurrenceSection(
+                                freq = uiState.recurrenceFreq,
+                                onFreqChange = viewModel::onRecurrenceFreqChange,
+                                selectedDays = uiState.selectedDays,
+                                onDayToggle = viewModel::onDayToggle,
+                                viewModel = viewModel
+                            )
+                        }
+
+                        UiTaskType.DDL -> {
+                            DateField(
+                                date = uiState.dueDate,
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    viewModel.onShowDatePicker()
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            TimeField(
+                                time = uiState.dueTime,
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    viewModel.onShowTimePicker()
+                                },
+                                onClear = { viewModel.onDueTimeChange(null) }
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            ReminderSection(
+                                selectedOffsets = uiState.reminderOffsets,
+                                onOffsetToggle = viewModel::onReminderOffsetToggle,
+                                onAddCustom = viewModel::onAddCustomReminder
+                            )
+                        }
+                    }
                 }
             }
 
@@ -452,33 +489,38 @@ private fun TaskTypeRow(
     selectedType: UiTaskType,
     onTypeChange: (UiTaskType) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        UiTaskType.entries.forEach { type ->
-            val isSelected = type == selectedType
-            FilterChip(
-                modifier = Modifier.weight(1f),
-                selected = isSelected,
-                onClick = { onTypeChange(type) },
-                label = {
-                    Text(
-                        text = type.label,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        style = MaterialTheme.typography.labelLarge
+    // Two per row so the four labels never squeeze on narrow screens.
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        UiTaskType.entries.chunked(2).forEach { rowTypes ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rowTypes.forEach { type ->
+                    val isSelected = type == selectedType
+                    FilterChip(
+                        modifier = Modifier.weight(1f),
+                        selected = isSelected,
+                        onClick = { onTypeChange(type) },
+                        label = {
+                            Text(
+                                text = type.label,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        shape = RoundedCornerShape(10.dp)
                     )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                shape = RoundedCornerShape(10.dp)
-            )
+                }
+            }
         }
     }
 }
@@ -873,7 +915,7 @@ private fun CategoryDropdown(
             readOnly = true,
             modifier = Modifier
                 .fillMaxWidth()
-                .menuAnchor(),
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable),
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(

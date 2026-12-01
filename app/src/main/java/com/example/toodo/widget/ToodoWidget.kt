@@ -54,7 +54,7 @@ class ToodoWidget @Inject constructor(
         Column(
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .background(ColorProvider(Color(0xFF1C1B1F)))
+                .background(ColorProvider(Color(0xFF2A2422)))  // Warm charcoal, matches app
                 .cornerRadius(16.dp)
                 .padding(16.dp)
         ) {
@@ -149,7 +149,7 @@ class ToodoWidget @Inject constructor(
                 text = if (task.isCompleted) "\u2611" else "\u2610",
                 style = TextStyle(
                     color = ColorProvider(
-                        if (task.isCompleted) Color(0xFF4CAF50) else Color(0xFFAAAAAA)
+                        if (task.isCompleted) Color(0xFF8FBF8F) else Color(0xFFB8ACA6)
                     ),
                     fontSize = 16.sp
                 )
@@ -190,8 +190,8 @@ class ToodoWidget @Inject constructor(
     }
 
     private fun priorityColor(priority: Priority): Color = when (priority) {
-        Priority.HIGH -> Color.Red
-        Priority.MEDIUM -> Color(0xFFFFA500)
-        Priority.LOW -> Color(0xFF2196F3)
+        Priority.HIGH -> Color(0xFFC07070)    // Dusty red
+        Priority.MEDIUM -> Color(0xFFC0A050)  // Muted gold
+        Priority.LOW -> Color(0xFF7090B0)     // Dusty blue
     }
 }

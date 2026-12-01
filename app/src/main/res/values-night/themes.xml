@@ -1,6 +1,8 @@
 <resources>
-    <!-- Compose app: actual theming handled by ToodoTheme in Compose -->
+    <!-- 🎀 BangBang watercolor night splash theme -->
     <style name="Theme.TOODO" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">#FF1A1818</item>
+        <item name="android:navigationBarColor">#FF1A1818</item>
+        <item name="android:windowBackground">#FF1A1818</item>
     </style>
 </resources>

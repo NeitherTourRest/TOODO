@@ -16,10 +16,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
@@ -49,7 +50,9 @@ private val WEEK_OPTIONS = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    onManageLists: () -> Unit = {}
+    onManageLists: () -> Unit = {},
+    onBackground: () -> Unit = {},
+    backgroundLabel: String = "默认水彩"
 ) {
     val viewModel: SettingsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -180,10 +183,13 @@ fun SettingsScreen(
 
     // ── Main scaffold ────────────────────────────────────────────────────────
     Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = { Text("设置", style = MaterialTheme.typography.titleLarge) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -192,7 +198,8 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
             contentPadding = PaddingValues(vertical = 8.dp)
         ) {
-            // 1. 主题
+            // ── 外观 ──
+            item { SettingsSectionLabel("外观") }
             item {
                 SettingsDropdownItem(
                     label = "主题",
@@ -200,7 +207,18 @@ fun SettingsScreen(
                     onClick = { showThemeDialog = true }
                 )
             }
-            // 2. 每日重置时间
+            item {
+                SettingsClickableItem(
+                    label = "背景",
+                    value = backgroundLabel,
+                    onClick = onBackground
+                )
+            }
+
+            item { SettingsDivider() }
+
+            // ── 提醒 ──
+            item { SettingsSectionLabel("提醒") }
             item {
                 SettingsClickableItem(
                     label = "每日重置时间",
@@ -208,7 +226,6 @@ fun SettingsScreen(
                     onClick = { showTimePicker = true }
                 )
             }
-            // 3. 默认提醒
             item {
                 SettingsChipGroupItem(
                     label = "默认提醒",
@@ -223,7 +240,6 @@ fun SettingsScreen(
                     }
                 )
             }
-            // 4. 通知
             item {
                 SettingsSwitchItem(
                     label = "通知开关",
@@ -231,7 +247,6 @@ fun SettingsScreen(
                     onCheckedChange = { viewModel.setNotificationsEnabled(it) }
                 )
             }
-            // 5. 每周起始日
             item {
                 SettingsRadioItem(
                     label = "每周起始日",
@@ -241,16 +256,16 @@ fun SettingsScreen(
                 )
             }
 
-            item { HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant) }
+            item { SettingsDivider() }
 
-            // 6. 导出数据
+            // ── 数据 ──
+            item { SettingsSectionLabel("数据") }
             item {
                 SettingsButtonItem(
                     label = "导出数据",
                     onClick = { exportLauncher.launch("toodo_backup.json") }
                 )
             }
-            // 7. 导入数据
             item {
                 SettingsButtonItem(
                     label = "导入数据",
@@ -258,9 +273,10 @@ fun SettingsScreen(
                 )
             }
 
-            item { HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant) }
+            item { SettingsDivider() }
 
-            // 8. 管理分类
+            // ── 其他 ──
+            item { SettingsSectionLabel("其他") }
             item {
                 SettingsClickableItem(
                     label = "管理分类",
@@ -268,10 +284,6 @@ fun SettingsScreen(
                     onClick = onManageLists
                 )
             }
-
-            item { HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant) }
-
-            // 9. 关于
             item {
                 SettingsInfoItem(
                     label = "关于",
@@ -287,6 +299,24 @@ fun SettingsScreen(
 // ═════════════════════════════════════════════════════════════════════════════
 //  Settings item composables
 // ═════════════════════════════════════════════════════════════════════════════
+
+@Composable
+private fun SettingsSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+    )
+}
+
+@Composable
+private fun SettingsDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    )
+}
 
 @Composable
 private fun SettingsDropdownItem(label: String, currentValue: String, onClick: () -> Unit) {
